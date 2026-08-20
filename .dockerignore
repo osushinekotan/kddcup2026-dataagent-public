@@ -1,0 +1,13 @@
+.git
+.venv
+.agents
+.claude
+.env
+data
+dist
+__pycache__
+*.pyc
+*.tar.gz
+.pytest_cache
+.ruff_cache
+.mypy_cache

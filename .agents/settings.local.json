@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(backlog init *)",
+      "Bash(backlog task *)",
+      "WebSearch",
+      "Bash(task fmt *)",
+      "Bash(task ty *)"
+    ]
+  }
+}

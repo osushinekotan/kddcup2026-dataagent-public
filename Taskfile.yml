@@ -1,0 +1,73 @@
+version: "3"
+
+dotenv: [".env"]
+
+tasks:
+  # Code Quality
+  fmt:
+    desc: Format code
+    cmds:
+      - uv run ruff check --fix .
+      - uv run ruff format .
+
+  ty:
+    desc: Type check
+    cmds:
+      - uv run ty check
+
+  exp:
+    desc: 'Run an experiment in Docker Compose. Usage: task exp EXP=a.v02 TASK_IDS="task_11 task_64" DIFFICULTY="easy medium" ARGS="--scheduler bandit --parallelism 4"'
+    vars:
+      EXP: '{{.EXP | default "a.v01"}}'
+      TASK_IDS: '{{.TASK_IDS | default ""}}'
+      DIFFICULTY: '{{.DIFFICULTY | default ""}}'
+      ARGS: '{{.ARGS | default ""}}'
+    cmds:
+      - >-
+        docker compose run --rm --build dataagent-dev
+        python -m dataagent.{{.EXP}} --dev
+        {{if .TASK_IDS}}--task-ids {{.TASK_IDS}}{{end}}
+        {{if .DIFFICULTY}}--difficulty {{.DIFFICULTY}}{{end}}
+        {{if .ARGS}}{{.ARGS}}{{end}}
+
+  exp-stop:
+    desc: Stop experiment containers started by task exp
+    cmds:
+      - docker compose down --remove-orphans
+
+  holdout:
+    desc: 'Run an experiment against the synthetic BIRD-train hold-out set (not the demo tasks). Usage: task holdout EXP=g.v05 DIFFICULTY=easy [HOLDOUT_DIR=../data/synthetic/bird_train]'
+    vars:
+      EXP: '{{.EXP | default "g.v05"}}'
+      TASK_IDS: '{{.TASK_IDS | default ""}}'
+      DIFFICULTY: '{{.DIFFICULTY | default ""}}'
+      ARGS: '{{.ARGS | default ""}}'
+      # NOTE: docker --volume は絶対パス必須なので cd && pwd で解決する。dir が無ければここで明示的に失敗する。
+      HOLDOUT_ABS:
+        sh: cd "${HOLDOUT_DIR:-../data/synthetic/bird_train}" && pwd
+    cmds:
+      - >-
+        docker compose run --rm --build
+        --volume {{.HOLDOUT_ABS}}:/holdout:ro
+        dataagent-dev
+        python -m dataagent.{{.EXP}} --dev --input /holdout/input --gold /holdout/output
+        {{if .TASK_IDS}}--task-ids {{.TASK_IDS}}{{end}}
+        {{if .DIFFICULTY}}--difficulty {{.DIFFICULTY}}{{end}}
+        {{if .ARGS}}{{.ARGS}}{{end}}
+
+  compare:
+    desc: 'Compare per-task scores of two runs (before vs after). Usage: task compare BEFORE=data/runs/g/v04/<ts> AFTER=data/runs/g/v05/<ts>'
+    cmds:
+      - uv run python scripts/compare_runs.py --before {{.BEFORE}} --after {{.AFTER}}
+
+  new-exp:
+    desc: 'Scaffold a new experiment dir + backlog task. Usage: task new-exp BUMP=minor [SOURCE=a.v01] [NO_TASK=1]'
+    vars:
+      BUMP: '{{.BUMP | default "minor"}}'
+      SOURCE: '{{.SOURCE | default ""}}'
+      NO_TASK: '{{.NO_TASK | default ""}}'
+    cmds:
+      - >-
+        uv run python scripts/new_exp.py --bump {{.BUMP}}
+        {{if .SOURCE}}--source {{.SOURCE}}{{end}}
+        {{if .NO_TASK}}--no-task{{end}}

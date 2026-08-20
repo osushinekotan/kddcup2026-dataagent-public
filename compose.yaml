@@ -1,0 +1,15 @@
+services:
+  dataagent-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: dataagent-dev
+    env_file:
+      - .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      # NOTE: DATA_PUBLIC でデータセットを切り替える (例: .env に DATA_PUBLIC=./data/public_1)
+      - ${DATA_PUBLIC:-./data/public_2}/input:/input:ro
+      - ${DATA_PUBLIC:-./data/public_2}/output:/gold:ro
+      - ./data/runs:/logs
